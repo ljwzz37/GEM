@@ -14,6 +14,7 @@ class GEMLoss(nn.Module):
 
     @staticmethod
     def target_distribution(assignments):
+        # Sharpen Q into P by correcting squared assignments for cluster frequency.
         weight = assignments ** 2.0 / torch.sum(assignments, 0).clamp_min(1e-9)
         return (weight.t() / torch.sum(weight, 1).clamp_min(1e-9)).t()
 
@@ -49,6 +50,7 @@ class GEMLoss(nn.Module):
             + torch.sum(similarity[sample_count:, sample_count:] * positive_mask, dim=1)
         )
         graph_positive = torch.cat((first_positive, second_positive), dim=0).reshape(pair_count, 1)
+        # Combine the cross-view counterpart and hypergraph neighbors into one logit.
         positive_samples = paired_positive + gamma * graph_positive
 
         mask = self.negative_mask(pair_count).to(first.device)
@@ -64,6 +66,7 @@ class GEMLoss(nn.Module):
         return self.cross_entropy(logits, labels) / pair_count
 
     def assignment_alignment_loss(self, first, second, tau_q, normalized):
+        # Contrast corresponding cluster columns of P across views.
         first = self.target_distribution(first).t()
         second = self.target_distribution(second).t()
         pair_count = 2 * self.class_count
@@ -98,6 +101,7 @@ class GEMLoss(nn.Module):
         second_usage = second_usage / second_usage.sum().clamp_min(eps)
         prior = torch.full_like(first_usage, 1.0 / first_usage.numel())
 
+        # Balance cluster use within each view and match the two marginals by symmetric KL.
         first_kl = torch.sum(first_usage * torch.log((first_usage + eps) / (prior + eps)))
         second_kl = torch.sum(second_usage * torch.log((second_usage + eps) / (prior + eps)))
         divergence = 0.5 * (

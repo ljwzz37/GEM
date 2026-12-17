@@ -19,10 +19,11 @@ except ImportError:
     from utils import set_random_seed
 
 
-# Default experiment: edit these three values or use the matching command-line options.
+# Default experiment: edit these values or use the matching command-line options.
 DATASET = "Web"
 SEED = 10
 GPU = 0
+evaluate_scope = "onlyUnseenSamples"  # "allSamples" also includes the training split.
 
 
 def build_parser():
@@ -30,6 +31,9 @@ def build_parser():
     parser.add_argument("--dataset", default=DATASET, choices=get_supported_datasets())
     parser.add_argument("--seed", type=int, default=SEED)
     parser.add_argument("--gpu", type=int, default=GPU)
+    parser.add_argument(
+        "--evaluate_scope", choices=("allSamples", "onlyUnseenSamples"), default=evaluate_scope
+    )
     return parser
 
 
@@ -64,11 +68,14 @@ def mean_split_metrics(split_results):
 
 
 def run_experiment(config, device):
+    config.evaluate_scope = getattr(config, "evaluate_scope", evaluate_scope)
+    # Split 0 is the paper's first subset and is always the only training split.
     set_random_seed(config.seed, config.torch_seed)
     dataset, dimensions, view_count, sample_count, class_count = load_split(config, 0)
     print(
         f"dataset={config.dataset} seed={config.seed} train_split=0 "
-        f"split_count={config.split_count} split_seed={config.split_seed}"
+        f"split_count={config.split_count} split_seed={config.split_seed} "
+        f"evaluate_scope={config.evaluate_scope}"
     )
     print(
         f"dimensions={dimensions} views={view_count} "
@@ -94,9 +101,11 @@ def run_experiment(config, device):
         "gpu": config.gpu,
         "split_count": config.split_count,
         "split_seed": config.split_seed,
+        "evaluate_scope": config.evaluate_scope,
         "evaluation": "split_local_kmeans_with_q_alignment",
         "training_loss": trainer.last_loss,
         "split_results": split_results,
+        # The split mean is diagnostic. Overall metrics use pooled predictions.
         "split_mean": mean_split_metrics(split_results),
         "overall_metrics": overall,
     }
@@ -116,6 +125,7 @@ def main(argv=None):
     command_line = build_parser().parse_args(argv)
     config = get_config(command_line.dataset, command_line.seed)
     config.gpu = command_line.gpu
+    config.evaluate_scope = command_line.evaluate_scope
     metrics = run_experiment(config, select_device(config.gpu))
     print(f"total_time_seconds={time.time() - start_time:.2f}")
     return metrics

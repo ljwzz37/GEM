@@ -180,6 +180,7 @@ def balanced_split_indices(labels, split_id, split_count, split_seed):
     if split_id < 0 or split_id >= split_count:
         raise ValueError(f"split_id must be in [0, {split_count - 1}], got {split_id}")
 
+    # Reuse the same stratified partition so training and evaluation use disjoint indices.
     rng = np.random.default_rng(split_seed)
     selected_parts = []
     for label in np.unique(labels):
@@ -215,6 +216,7 @@ def load_data(dataset, config):
 
     labels = label_column(labels)
     views = order_views(views, config.view_order)
+    # Fit any data-dependent scaling within the selected split only.
     views = [scale_view(format_view(view, labels.shape[0]), config.scaler) for view in views]
 
     loaded = MultiViewDataset(views, labels, source_indices)

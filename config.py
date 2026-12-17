@@ -39,8 +39,8 @@ DEFAULT_CONFIG = {
     "weight_decay": 0.0,  # Adam weight-decay coefficient.
     "pretrain_epochs": 200,  # Number of autoencoder pretraining epochs.
     "training_epochs": 300,  # Number of joint optimization epochs.
-    "lambda_rec": 0.001,  # Weight of the reconstruction loss.
-    "lambda_hgc": 0.03,  # Weight of the hypergraph contrastive loss.
+    "lambda_rec": 0.001,  # Reconstruction loss weight shared by all six datasets.
+    "lambda_hgc": 0.03,  # Hypergraph contrastive loss weight shared by all six datasets.
     "lambda_align": 0.1,  # Weight of the assignment alignment loss.
     "lambda_dist": 0.003,  # Weight of the assignment distribution loss.
     "tau_f": 0.5,  # Temperature for feature-level contrastive similarity.
@@ -79,8 +79,6 @@ DATASET_OVERRIDES = {
         "scaler": "minmax",
         "split_count": 5,
         "kmeans_n_init": 50,
-        "lambda_rec": 0.008,
-        "lambda_hgc": 0.003,
         "lambda_align": 0.003,
         "lambda_dist": 0.5,
         "tau_f": 1.0,
@@ -95,7 +93,6 @@ DATASET_OVERRIDES = {
     "CIFAR100": {
         "learning_rate": 0.0005,
         "training_epochs": 1000,
-        "lambda_rec": 0.005,
         "lambda_align": 0.03,
         "lambda_dist": 0.1,
         "tau_q": 1.0,

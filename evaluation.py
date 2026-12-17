@@ -67,6 +67,7 @@ def extract_split_features(model, config, split_id, device):
         device,
         min(config.pretrain_batch_size, sample_count),
     )
+    # Rebuild each view's hypergraph from this split with the trained encoder frozen.
     neighbors, hypergraphs = build_view_hypergraphs(latent_bank, config, device)
     model.set_hypergraphs(hypergraphs)
 
@@ -88,6 +89,7 @@ def extract_split_features(model, config, split_id, device):
             label_batches.append(batch_labels.numpy())
 
     hidden_features = [np.concatenate(items, axis=0) for items in hidden_batches]
+    # Form U by normalizing each R, concatenating the views and normalizing again.
     concatenated = sklearn_normalize(
         np.concatenate(
             [sklearn_normalize(features, axis=1) for features in hidden_features], axis=1
@@ -117,6 +119,7 @@ def build_alignment_scores(local_predictions, assignments, class_count):
 
 
 def align_clusters(local_predictions, assignments, class_count):
+    # Match local IDs to shared Q columns without using ground-truth labels.
     scores = build_alignment_scores(local_predictions, assignments, class_count)
     rows, columns = linear_sum_assignment(-scores)
     mapping = np.arange(class_count, dtype=np.int64)
@@ -133,7 +136,14 @@ def evaluate_splits(model, config, device):
     predictions = []
     labels = []
     confidences = []
-    for split_id in range(config.split_count):
+    scope = getattr(config, "evaluate_scope", "onlyUnseenSamples")
+    if scope not in ("allSamples", "onlyUnseenSamples"):
+        raise ValueError(f"Unknown evaluate_scope: {scope}")
+    first_split = 1 if scope == "onlyUnseenSamples" else 0
+    if first_split >= config.split_count:
+        raise ValueError(f"No splits available for evaluate_scope={scope}")
+
+    for split_id in range(first_split, config.split_count):
         payload = extract_split_features(model, config, split_id, device)
         local_predictions = KMeans(
             n_clusters=payload["class_count"],
@@ -165,6 +175,7 @@ def evaluate_splits(model, config, device):
             )
         )
 
+    # Score all selected samples together after aligning the split-local IDs.
     acc, nmi, ari = clustering_metrics(np.concatenate(labels), np.concatenate(predictions))
     overall = metrics_as_percent(acc, nmi, ari)
     overall["alignment_confidence"] = float(np.mean(confidences))

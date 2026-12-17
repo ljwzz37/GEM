@@ -98,6 +98,7 @@ def build_positive_mask(neighbors, device):
     rows = torch.arange(sample_count, device=device).view(-1, 1).expand_as(neighbors.to(device))
     columns = neighbors.to(device)
     mask[rows.reshape(-1), columns.reshape(-1)] = 1.0
+    # Treat a pair as positive if either sample selects the other among its top k_g.
     mask = torch.maximum(mask, mask.t())
     mask.fill_diagonal_(0.0)
     return mask
@@ -150,6 +151,7 @@ def compute_joint_loss(model, views, device, criterion, config, hypergraphs, fus
                 criterion.distribution_loss(assignments[first], assignments[second])
             )
 
+    # Average the three cross-view objectives over unordered view pairs.
     hgc_loss = torch.stack(hgc_losses).mean()
     alignment_loss = torch.stack(alignment_losses).mean()
     distribution_loss = torch.stack(distribution_losses).mean()
@@ -234,6 +236,7 @@ class GEMTrainer:
         self.feature_bank = extract_feature_bank(
             self.model, self.views, self.hypergraphs, self.device
         )
+        # Refresh incidence matrices and HGC positives from the latest encoder outputs Z.
         if epoch % self.config.graph_update_interval == 0 or epoch == self.config.training_epochs:
             neighbors, self.hypergraphs = build_view_hypergraphs(
                 self.feature_bank["z"], self.config, self.device

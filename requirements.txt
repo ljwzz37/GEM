@@ -1,0 +1,9 @@
+# Reference environment: Python 3.9 on Linux x86_64, CUDA 10.2
+--find-links https://download.pytorch.org/whl/cu102/torch/
+torch==1.9.0+cu102
+numpy==1.19.5
+scipy==1.8.0
+scikit-learn==1.0.2
+joblib==1.5.3
+threadpoolctl==3.6.0
+typing-extensions==4.14.1

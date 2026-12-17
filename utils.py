@@ -60,6 +60,7 @@ def build_hypergraph(neighbors, device, dtype=torch.float32):
         return torch.sparse_coo_tensor(indices, values, (0, 0), device=device, dtype=dtype)
 
     centers = torch.arange(sample_count, dtype=torch.long).view(-1, 1)
+    # Column i of the incidence matrix H contains node i and its k_h neighbors.
     nodes = torch.cat([centers, neighbors], dim=1)
     edge_ids = centers.expand_as(nodes).reshape(-1)
     node_ids = nodes.reshape(-1)

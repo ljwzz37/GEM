@@ -54,6 +54,7 @@ class HypergraphConvolution(nn.Module):
         node_degree.scatter_add_(0, node_ids, values.to(features.dtype))
         edge_degree.scatter_add_(0, edge_ids, values.to(features.dtype))
 
+        # Apply degree-normalized node-to-hyperedge and hyperedge-to-node propagation.
         node_scale = node_degree.clamp_min(1.0).rsqrt()
         normalized_features = features * node_scale.unsqueeze(1)
         edge_features = torch.sparse.mm(incidence.transpose(0, 1), normalized_features)
@@ -134,6 +135,7 @@ class GEM(nn.Module):
         self.k_h = config.k_h
         self.global_hypergraphs = None
 
+        # Each view reconstructs its own input from Z. The HGNN and heads share weights.
         self.encoders = nn.ModuleList(
             [Encoder(input_dims[index], config.latent_dim).to(device) for index in range(view_count)]
         )
@@ -191,6 +193,7 @@ class GEM(nn.Module):
 
         for index in range(self.view_count):
             latent = self.encoders[index](views[index])
+            # Backbone output R feeds both the assignment head Q and the HGC projector F.
             hidden = self.backbone(latent, self.k_h, hypergraphs[index])
             logit = self.cluster_head(hidden)
             assignment = torch.softmax(logit, dim=1)
